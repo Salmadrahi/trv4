@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f0524">
+    <title>Trivia Connect 4 - Neon</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['Nunito', 'Fredoka', 'sans-serif'], 
+                        heading: ['Fredoka', 'sans-serif'] 
+                    },
+                    animation: { 
+                        'bounce-slow': 'bounce 3s infinite', 
+                        'pop': 'pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+                        'pulse-fast': 'pulse 0.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 3s linear infinite',
+                    },
+                    keyframes: { 
+                        pop: { '0%': { transform: 'scale(0.5)' }, '100%': { transform: 'scale(1)' } },
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            /* Neon Palette */
+            --neon-green: #39ff14;
+            --neon-green-dim: #2db812;
+            
+            --neon-gold: #ffd700; /* Gold */
+            --neon-gold-dark: #b8860b; /* Dark Goldenrod */
+            
+            --neon-purple: #b026ff;
+            --neon-purple-dark: #6a00ff;
+            
+            --neon-pink: #ff00ff; /* Magenta */
+            --neon-pink-dark: #c700c7;
+            
+            --bg-indigo: #0f0524; /* Dark Indigo Background */
+            --bg-card: #1a0b3b;
+            --text-white: #ffffff;
+            
+            /* Game Variables */
+            --theme-bg-1: var(--bg-indigo);
+            --theme-board: #1a0b3b;
+            --theme-cell: #0f0524;
+            --theme-text: #ffffff;
+            
+            --p1-color: var(--neon-green);
+            --p2-color: var(--neon-gold);
+        }
+
+        html, body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+        body {
+            font-family: 'Nunito', 'Fredoka', sans-serif;
+            background-color: var(--theme-bg-1);
+            /* Subtle grid pattern for neon vibe - Changed to Gold tint */
+            background-image: 
+                linear-gradient(rgba(255, 215, 0, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 215, 0, 0.1) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transition: background 0.5s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            color: var(--theme-text);
+            user-select: none;
+        }
+        
+        [dir="rtl"] { font-family: 'Fredoka', sans-serif; }
+
+        /* Neon 3D Buttons */
+        .btn-3d {
+            transition: all 0.1s;
+            border-bottom-width: 4px;
+            border-radius: 16px;
+            position: relative;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            border-bottom-width: 0px;
+            margin-top: 4px;
+            box-shadow: none !important;
+        }
+        
+        .btn-green { background-color: var(--neon-green); border-color: var(--neon-green-dim); color: #000; }
+        .btn-green:hover { box-shadow: 0 0 15px var(--neon-green); }
+        
+        /* Updated to Gold */
+        .btn-gold { background-color: var(--neon-gold-dark); border-color: #8a6000; color: white; }
+        .btn-gold:hover { background-color: var(--neon-gold); border-color: var(--neon-gold-dark); color: #000; box-shadow: 0 0 15px var(--neon-gold); }
+        
+        .btn-purple { background-color: var(--neon-purple); border-color: var(--neon-purple-dark); color: white; }
+        .btn-purple:hover { box-shadow: 0 0 15px var(--neon-purple); }
+        
+        .btn-pink { background-color: var(--neon-pink); border-color: var(--neon-pink-dark); color: white; }
+        .btn-pink:hover { box-shadow: 0 0 15px var(--neon-pink); }
+
+        /* Base layout */
+        .game-layout { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; width: 100%; max-width: 500px; margin: 0 auto; }
+        
+        .board-container {
+            padding: 12px; border-radius: 24px; position: relative; z-index: 10;
+            background-color: var(--theme-board); 
+            border: 2px solid var(--neon-gold-dark);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            width: 94vw; max-width: 400px; touch-action: none;
+            transition: background-color 0.5s;
+        }
+        
+        .cell {
+            width: 12.5vw; height: 12.5vw; max-width: 54px; max-height: 54px; margin: 3px;
+            border-radius: 50%; cursor: pointer; position: relative; 
+            background-color: var(--theme-cell); 
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: background-color 0.5s;
+        }
+
+        .piece {
+            width: 90%; height: 90%; border-radius: 50%; transform: scale(0);
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 1.5rem; 
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.3), 0 0 10px currentColor;
+            text-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+        .piece.active { transform: scale(1); animation: pop 0.4s; }
+        .piece.dropping { animation: dropIn 0.5s ease-in forwards; }
+        
+        .piece.p1 { background-color: var(--p1-color); color: #000; } 
+        .piece.p2 { background-color: var(--p2-color); color: black; } /* Black text on Gold looks better */
+
+        @keyframes dropIn { 
+            0% { transform: translateY(-600px); } 
+            60% { transform: translateY(0); }
+            80% { transform: translateY(-10px); }
+            100% { transform: translateY(0); } 
+        }
+        
+        .modal-overlay { background-color: rgba(15, 5, 36, 0.85); backdrop-filter: blur(5px); z-index: 100; }
+        .animate-in { animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        /* Category Bubbles */
+        .cat-bubble { 
+            width: 100%; height: 100%; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; 
+            color: white; font-size: 1rem; 
+            box-shadow: 0 0 10px currentColor; 
+            font-family: 'Fredoka', sans-serif; 
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        .room-card { transition: transform 0.1s; border: 2px solid #333; border-radius: 16px; background-color: #1a0b3b; }
+        .room-card:active { transform: scale(0.98); }
+        .room-card:hover { border-color: var(--neon-gold); box-shadow: 0 0 15px var(--neon-gold); }
+        
+        /* Avatar Styling - Whites of the eyes look */
+        .avatar-frame {
+            background-color: white; /* Whites of the eyes */
+            border: 4px solid var(--neon-purple);
+            box-shadow: 0 0 15px var(--neon-purple);
+            color: black;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f0524; }
+        ::-webkit-scrollbar-thumb { background: var(--neon-purple); border-radius: 10px; }
+
+        .store-item::after {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(rgba(255,255,255,0.1), transparent 60%);
+            animation: spin-slow 5s linear infinite; pointer-events: none;
+        }
+
+        .tab-btn { background-color: transparent; color: #888; border-bottom: 2px solid transparent; padding-bottom: 10px; font-family: 'Fredoka', sans-serif; }
+        .tab-btn.active { color: var(--neon-gold); border-bottom-color: var(--neon-gold); text-shadow: 0 0 8px var(--neon-gold); }
+    </style>
+</head>
+<body id="main-body">
+
+    <div id="audio-unlock" class="fixed inset-0 z-[60]" onclick="unlockAudio()"></div>
+    
+    <!-- Top Bar -->
+    <div class="absolute top-0 left-0 w-full px-4 py-3 flex justify-between items-center z-50 pointer-events-none mt-safe-top">
+        <div class="pointer-events-auto flex gap-3">
+            <button onclick="openHelpModal()" class="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center active:scale-90 transition-transform hover:bg-white/20 text-white shadow-sm border border-white/20">
+                <span class="text-lg font-bold">?</span>
+            </button>
+            <button onclick="toggleLanguage()" class="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center active:scale-90 transition-transform hover:bg-white/20 text-white shadow-sm border border-white/20">
+                <span class="text-lg">🌐</span>
+            </button>
+            <button onclick="toggleSound()" class="w-10 h-10 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center active:scale-90 transition-transform hover:bg-white/20 text-white shadow-sm border border-white/20">
+                <span id="sound-icon" class="text-lg">🔊</span>
+            </button>
+        </div>
+        <div id="connection-status" class="hidden pointer-events-auto bg-black/50 text-green-400 px-3 py-1 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1 border border-green-500/30 backdrop-blur">
+            <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse shadow-[0_0_5px_#39ff14]"></div> <span data-i18n="onlineStatus">Online</span>
+        </div>
+    </div>
+
+    <!-- Lobby Screen -->
+    <div id="lobby-screen" class="absolute inset-0 z-40 flex flex-col items-center px-6 pt-24 pb-12 overflow-y-auto">
+        
+        <div class="mt-4 mb-6 flex flex-col items-center transform hover:scale-105 transition-transform duration-500 flex-shrink-0">
+            <div class="relative">
+                <div class="absolute -inset-10 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+                <span class="text-8xl relative z-10 drop-shadow-[0_0_15px_rgba(255,0,255,0.8)] animate-bounce-slow">👾</span>
+            </div>
+            <!-- Title Stroke changed to Gold -->
+            <h1 data-i18n="appTitle" class="text-5xl font-heading font-black text-white text-center leading-tight mt-2 drop-shadow-[0_0_10px_rgba(255,215,0,0.8)] tracking-wide" style="-webkit-text-stroke: 1px #ffd700;">TRIVIA<br>CONNECT</h1>
+        </div>
+        
+        <!-- Profile Card -->
+        <div class="w-full max-w-xs bg-[#1a0b3b]/80 backdrop-blur rounded-2xl p-4 shadow-[0_0_20px_rgba(189,0,255,0.2)] mb-6 border border-[#bd00ff]/50 flex-shrink-0">
+            <div class="flex items-center gap-4 mb-3">
+                <!-- Character Avatar -->
+                <div class="w-16 h-16 rounded-2xl avatar-frame flex items-center justify-center text-4xl" id="lobby-avatar">🦉</div>
+                <div class="flex-1 min-w-0">
+                    <h2 class="text-2xl font-heading font-bold text-white truncate drop-shadow-md" id="lobby-name">Guest</h2>
+                    <div class="text-[#ff00ff] font-bold text-sm uppercase tracking-wider"><span data-i18n="wins" class="text-[#ffd700]">WINS</span>: <span id="lobby-wins">0</span></div>
+                </div>
+                <button onclick="openProfileModal()" class="w-10 h-10 rounded-xl bg-black/30 border border-white/20 flex items-center justify-center text-white hover:bg-white/10 active:scale-90 transition-transform">
+                    ✏️
+                </button>
+            </div>
+            
+            <!-- Stats Bar -->
+            <div class="flex gap-2">
+                <div class="flex-1 bg-black/30 border border-white/10 rounded-xl p-2 flex items-center justify-between">
+                    <span class="text-xl drop-shadow-[0_0_5px_gold]">💎</span>
+                    <span id="lobby-coins" class="font-heading font-bold text-[#ffd700] text-lg drop-shadow-sm">500</span>
+                </div>
+                <button onclick="openStoreModal('coins')" class="bg-[#39ff14] text-black w-10 rounded-xl font-bold text-xl border-b-4 border-[#2db812] active:border-b-0 active:translate-y-1 transition-all hover:shadow-[0_0_15px_#39ff14]">+</button>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex flex-col gap-3 w-full max-w-xs flex-shrink-0">
+            <!-- Button changed to Gold -->
+            <button onclick="openRoomSelector('online')" id="btn-online" class="btn-3d btn-gold w-full py-4 text-xl font-heading font-bold rounded-2xl shadow-[0_0_10px_rgba(255,215,0,0.3)] flex items-center justify-center gap-2">
+                <div id="online-loader" class="hidden w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                <span id="online-text" data-i18n="playOnline">PLAY ONLINE</span>
+            </button>
+            
+            <button onclick="openRoomSelector('offline')" class="btn-3d btn-purple w-full py-3 text-lg font-heading font-bold rounded-2xl shadow-[0_0_10px_rgba(189,0,255,0.3)] flex items-center justify-center gap-2">
+                <span data-i18n="practice">🎯 PRACTICE</span>
+            </button>
+
+             <button onclick="openStoreModal('tables')" class="btn-3d btn-pink w-full py-3 text-lg font-heading font-bold rounded-2xl shadow-[0_0_10px_rgba(255,0,255,0.3)] flex items-center justify-center gap-2">
+                <span data-i18n="store">🛒 SHOP</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden px-4 z-50">
+        <div class="bg-[#1a0b3b] border border-[#bd00ff] rounded-[24px] shadow-[0_0_30px_rgba(189,0,255,0.4)] w-full max-w-sm animate-in relative max-h-[85vh] flex flex-col">
+            <div class="p-6 text-center overflow-y-auto">
+                <h3 data-i18n="howToPlay" class="text-2xl font-heading font-bold text-white mb-6 drop-shadow-[0_0_5px_#fff]">HOW TO PLAY</h3>
+                
+                <div class="space-y-6 text-left">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-[#ffd700] text-black flex items-center justify-center text-2xl font-bold border-b-4 border-[#b8860b] shadow-[0_0_10px_gold]">1</div>
+                        <div>
+                            <h4 class="font-bold text-white">Tap a Column</h4>
+                            <p class="text-[#ffe066] text-sm leading-tight">Choose where to drop your neon token.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-[#39ff14] text-black flex items-center justify-center text-2xl font-bold border-b-4 border-[#2db812] shadow-[0_0_10px_#39ff14]">2</div>
+                        <div>
+                            <h4 class="font-bold text-white">Answer Quiz</h4>
+                            <p class="text-green-200 text-sm leading-tight">Get it right to place your piece.</p>
+                        </div>
+                    </div>
+                     <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-[#ff00ff] text-white flex items-center justify-center text-2xl font-bold border-b-4 border-[#c700c7] shadow-[0_0_10px_magenta]">3</div>
+                        <div>
+                            <h4 class="font-bold text-white">Connect 4</h4>
+                            <p class="text-pink-200 text-sm leading-tight">Line up 4 pieces to win!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="closeHelpModal()" data-i18n="gotIt" class="btn-3d btn-gold w-full py-3 mt-8 font-heading font-bold text-lg rounded-2xl text-white">GOT IT</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Room Selector Modal -->
+    <div id="room-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden px-4 z-50">
+        <div class="bg-[#0f0524] border border-[#ffd700] rounded-[24px] shadow-[0_0_30px_rgba(255,215,0,0.2)] w-full max-w-md animate-in relative flex flex-col max-h-[85vh]">
+            <div class="p-4 border-b border-[#333] flex justify-between items-center flex-shrink-0">
+                 <h3 data-i18n="chooseArena" class="text-xl font-heading font-bold text-[#ffd700] uppercase tracking-wider drop-shadow-md">Select Arena</h3>
+                 <button onclick="closeRoomModal()" class="text-white font-bold text-xl hover:text-[#ffd700]">✕</button>
+            </div>
+            
+            <div class="p-4 overflow-y-auto space-y-3 bg-[#0f0524] rounded-b-[24px] flex-1 min-h-0">
+                
+                <!-- Room 1 -->
+                <div onclick="selectRoom('city')" class="room-card p-4 cursor-pointer group">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 rounded-xl bg-[#ffd700] flex items-center justify-center text-3xl border-b-4 border-[#b8860b] text-black">🏙️</div>
+                            <div>
+                                <h4 data-i18n="roomCity" class="font-heading font-bold text-white text-lg">Neon City</h4>
+                                <div class="text-gray-400 text-sm font-bold">Entry: <span class="text-[#39ff14]">100 💎</span></div>
+                            </div>
+                        </div>
+                        <button class="bg-[#333] text-white w-10 h-10 rounded-full font-bold group-hover:bg-[#ffd700] group-hover:text-black transition-colors">➜</button>
+                    </div>
+                </div>
+
+                <!-- Room 2 -->
+                <div onclick="selectRoom('neon')" class="room-card p-4 cursor-pointer group">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 rounded-xl bg-[#bd00ff] flex items-center justify-center text-3xl border-b-4 border-[#8b00bd] text-white">🌃</div>
+                            <div>
+                                <h4 data-i18n="roomNeon" class="font-heading font-bold text-white text-lg">Cyber Night</h4>
+                                <div class="text-gray-400 text-sm font-bold">Entry: <span class="text-[#39ff14]">250 💎</span></div>
+                            </div>
+                        </div>
+                        <button class="bg-[#333] text-white w-10 h-10 rounded-full font-bold group-hover:bg-[#bd00ff] group-hover:text-white transition-colors">➜</button>
+                    </div>
+                </div>
+
+                <!-- Room 3 -->
+                <div onclick="selectRoom('jungle')" class="room-card p-4 cursor-pointer group">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 rounded-xl bg-[#ff00ff] flex items-center justify-center text-3xl border-b-4 border-[#c700c7] text-white">🌴</div>
+                            <div>
+                                <h4 data-i18n="roomJungle" class="font-heading font-bold text-white text-lg">Retro Ruins</h4>
+                                <div class="text-gray-400 text-sm font-bold">Entry: <span class="text-[#39ff14]">500 💎</span></div>
+                            </div>
+                        </div>
+                        <button class="bg-[#333] text-white w-10 h-10 rounded-full font-bold group-hover:bg-[#ff00ff] group-hover:text-white transition-colors">➜</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Store Modal -->
+    <div id="store-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden px-4 z-50">
+        <div class="bg-[#1a0b3b] border border-[#ff00ff] rounded-[24px] shadow-[0_0_30px_rgba(255,0,255,0.3)] w-full max-w-sm animate-in relative max-h-[85vh] overflow-hidden flex flex-col">
+            
+            <!-- Store Header -->
+            <div class="bg-[#1a0b3b] p-4 border-b border-[#ff00ff]/30 flex justify-between items-center flex-shrink-0">
+                 <h3 class="text-xl font-heading font-bold text-pink-400 tracking-wider drop-shadow-md">SHOP</h3>
+                 <div class="flex items-center gap-2 bg-black/40 border border-pink-500/50 px-3 py-1 rounded-xl">
+                    <span>💎</span>
+                    <span id="store-coins-display" class="font-bold text-[#ffd700]">500</span>
+                 </div>
+                 <button onclick="closeStoreModal()" class="text-white/70 font-bold text-xl hover:text-white ml-2">✕</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex justify-around px-4 pt-4 bg-[#1a0b3b] flex-shrink-0">
+                 <button onclick="switchStoreTab('coins')" id="tab-coins" data-i18n="tabCoins" class="tab-btn active text-sm font-bold uppercase">Gems</button>
+                 <button onclick="switchStoreTab('discs')" id="tab-discs" data-i18n="tabDiscs" class="tab-btn text-sm font-bold uppercase">Skins</button>
+                 <button onclick="switchStoreTab('tables')" id="tab-tables" data-i18n="tabTables" class="tab-btn text-sm font-bold uppercase">Themes</button>
+            </div>
+
+            <!-- Store Content -->
+            <div class="p-4 overflow-y-auto bg-[#0f0524] flex-1 min-h-0">
+                
+                <!-- COINS SECTION -->
+                <div id="store-section-coins">
+                    <div onclick="watchAd()" class="bg-[#1a0b3b] border border-[#bd00ff] rounded-2xl p-4 mb-4 cursor-pointer hover:bg-[#2a125e] flex items-center justify-between group shadow-[0_0_10px_rgba(189,0,255,0.2)]">
+                        <div class="flex items-center gap-3">
+                            <div class="text-3xl">📺</div>
+                            <div><div data-i18n="watchAd" class="text-white font-bold text-sm">WATCH AD</div><div data-i18n="getFree" class="text-[#ffd700] text-xs font-bold uppercase">Free Gems</div></div>
+                        </div>
+                        <span class="bg-[#39ff14] text-black px-3 py-1 rounded-lg text-xs font-bold">+50</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div onclick="buyCoins(100, 0.99)" class="btn-3d bg-[#1a0b3b] border border-[#ffd700]/50 !border-b-4 rounded-2xl p-3 flex flex-col items-center cursor-pointer hover:bg-[#ffd700]/10">
+                            <div class="text-4xl mb-2">💎</div><div class="font-bold text-white text-lg">100</div><div class="bg-[#ffd700] text-black px-4 py-1 rounded-lg font-bold text-sm w-full text-center mt-2">$0.99</div>
+                        </div>
+                        <div onclick="buyCoins(500, 4.99)" class="btn-3d bg-[#1a0b3b] border border-[#39ff14]/50 !border-b-4 rounded-2xl p-3 flex flex-col items-center cursor-pointer hover:bg-[#39ff14]/10">
+                            <div class="text-4xl mb-2">🎒</div><div class="font-bold text-white text-lg">500</div><div class="bg-[#39ff14] text-black px-4 py-1 rounded-lg font-bold text-sm w-full text-center mt-2">$4.99</div>
+                        </div>
+                        <div onclick="buyCoins(1200, 9.99)" class="btn-3d bg-[#1a0b3b] border border-[#bd00ff]/50 !border-b-4 rounded-2xl p-3 flex flex-col items-center cursor-pointer hover:bg-[#bd00ff]/10">
+                            <div class="text-4xl mb-2">👑</div><div class="font-bold text-white text-lg">1200</div><div class="bg-[#bd00ff] text-white px-4 py-1 rounded-lg font-bold text-sm w-full text-center mt-2">$9.99</div>
+                        </div>
+                        <div onclick="buyCoins(5000, 39.99)" class="btn-3d bg-[#1a0b3b] border border-[#ff00ff]/50 !border-b-4 rounded-2xl p-3 flex flex-col items-center cursor-pointer hover:bg-[#ff00ff]/10">
+                            <div class="text-4xl mb-2">🚀</div><div class="font-bold text-white text-lg">5000</div><div class="bg-[#ff00ff] text-white px-4 py-1 rounded-lg font-bold text-sm w-full text-center mt-2">$39.99</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DISCS SECTION -->
+                <div id="store-section-discs" class="hidden">
+                    <div class="grid grid-cols-2 gap-3" id="skin-grid">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- TABLES SECTION -->
+                <div id="store-section-tables" class="hidden">
+                    <div class="grid grid-cols-1 gap-3" id="table-grid">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- Loading Overlay -->
+            <div id="store-overlay" class="absolute inset-0 bg-[#0f0524]/95 flex flex-col items-center justify-center hidden z-10 rounded-[24px]">
+                <div class="w-10 h-10 border-4 border-[#ff00ff] border-t-transparent rounded-full animate-spin mb-3 shadow-[0_0_15px_magenta]"></div>
+                <div data-i18n="processing" class="font-bold text-white animate-pulse">PROCESSING...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div id="profile-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden px-6">
+        <div class="bg-[#1a0b3b] border border-[#ffd700] rounded-[24px] shadow-[0_0_30px_rgba(255,215,0,0.3)] p-6 w-full max-w-sm animate-in relative max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 data-i18n="customize" class="text-xl font-heading font-bold text-[#ffd700] tracking-wide drop-shadow-md">PROFILE</h3>
+                <button onclick="closeProfileModal()" class="text-white font-bold text-xl hover:text-[#ffd700]">✕</button>
+            </div>
+            <div class="mb-6"><label data-i18n="yourName" class="text-xs font-bold text-white/70 uppercase block mb-2 ml-1">NAME</label><input type="text" id="profile-name-input" maxlength="10" class="w-full bg-black/30 border-2 border-[#bd00ff] rounded-xl px-4 py-3 font-bold text-white text-center text-lg focus:outline-none focus:border-[#39ff14] focus:shadow-[0_0_10px_#39ff14] transition-all placeholder-white/30"></div>
+            <label data-i18n="yourChar" class="text-xs font-bold text-white/70 uppercase block mb-2 ml-1">AVATAR</label><div class="grid grid-cols-5 gap-2 mb-8" id="avatar-grid"></div>
+            <button onclick="saveProfile()" data-i18n="save" class="btn-3d btn-green w-full py-3 font-heading font-bold text-lg rounded-2xl">SAVE CHANGES</button>
+        </div>
+    </div>
+
+    <!-- Game UI -->
+    <div id="game-container" class="hidden game-layout pb-[env(safe-area-inset-bottom)]">
+        <div class="w-full px-4 pt-14 pb-2 flex flex-col items-center z-20">
+            
+            <!-- Top Game Bar -->
+            <div class="flex justify-between items-center w-full mb-4">
+                 <button onclick="quitGame()" class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white font-bold hover:bg-white/20 transition-colors">✕</button>
+                
+                <!-- Score/Pot -->
+                <div class="bg-black/40 backdrop-blur px-4 py-1.5 rounded-2xl border border-[#39ff14]/50 flex items-center gap-2 shadow-[0_0_10px_rgba(57,255,20,0.2)]">
+                    <span class="text-xl drop-shadow-[0_0_5px_#39ff14]">💎</span>
+                    <span class="text-white font-heading font-bold text-xl leading-none" id="pot-value">200</span>
+                </div>
+                
+                <div class="w-10"></div> <!-- Spacer -->
+            </div>
+
+            <!-- Players -->
+            <div class="flex justify-between items-end w-full gap-2 px-2 mb-2">
+                <div id="p1-badge" class="flex flex-col items-center transition-all">
+                    <div class="w-16 h-16 rounded-2xl avatar-frame flex items-center justify-center text-3xl mb-1 relative z-10" id="game-p1-avatar">🦉</div>
+                    <span class="font-heading font-bold text-sm text-[#39ff14] uppercase drop-shadow-[0_0_5px_#39ff14]" id="game-p1-name">YOU</span>
+                </div>
+                
+                <div class="flex-grow flex flex-col items-center justify-end pb-4 px-1">
+                     <div id="game-status" data-i18n="ready" class="text-sm font-heading font-bold bg-black text-white border border-[#ffd700] px-6 py-2 rounded-xl shadow-[0_0_15px_gold] w-full text-center tracking-wide uppercase">READY</div>
+                </div>
+                
+                <div id="p2-badge" class="flex flex-col items-center transition-all opacity-80 scale-90">
+                    <div class="w-16 h-16 rounded-2xl avatar-frame flex items-center justify-center text-3xl mb-1 relative z-10" id="game-p2-avatar">🐻</div>
+                    <span class="font-heading font-bold text-sm text-[#ffd700] uppercase drop-shadow-[0_0_5px_gold]" id="game-p2-name">THEM</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex-grow relative z-10 pb-4 flex flex-col items-center justify-center">
+            <!-- Headers -->
+            <div id="cat-headers" class="flex w-full justify-center mb-2 gap-[3px]"></div>
+            <!-- Board -->
+            <div id="game-board" class="board-container"></div>
+        </div>
+    </div>
+
+    <!-- Trivia Modal -->
+    <div id="trivia-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden p-4">
+        <div class="bg-[#1a0b3b] border-2 border-[#ffd700] w-full max-w-sm rounded-[24px] shadow-[0_0_40px_rgba(255,215,0,0.4)] overflow-hidden transform transition-all animate-in relative flex flex-col max-h-[80vh]">
+            
+            <!-- Progress Bar style Header -->
+            <div class="px-6 pt-6 pb-2">
+                <div class="h-4 bg-black/50 rounded-full w-full overflow-hidden relative border border-white/10">
+                    <div id="timer-bar" class="h-full bg-[#39ff14] w-full origin-left transition-transform duration-1000 ease-linear rounded-full shadow-[0_0_10px_#39ff14]"></div>
+                </div>
+            </div>
+
+            <div class="px-6 py-2 flex justify-center">
+                <div class="bg-black/30 border border-white/20 px-4 py-1 rounded-xl text-[#ffd700] font-bold text-xs tracking-widest uppercase drop-shadow-md" id="modal-cat-name">GEOGRAPHY</div>
+            </div>
+
+            <div class="p-6 flex flex-col items-center flex-1 overflow-y-auto">
+                <h3 class="text-xl font-bold text-white text-center leading-normal mb-8 drop-shadow-md" id="modal-q">Question?</h3>
+                <div class="space-y-3 w-full" id="modal-opts"></div>
+            </div>
+            
+            <!-- Footer -->
+            <div class="p-4 bg-black/40 border-t border-white/10 flex justify-between items-center">
+                 <span class="text-white/50 font-bold text-sm uppercase">Select one</span>
+                 <div class="text-[#39ff14] font-bold text-lg animate-bounce hidden drop-shadow-[0_0_5px_#39ff14]" id="correct-indicator">CORRECT!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Overlay -->
+    <div id="result-modal" class="modal-overlay fixed inset-0 flex items-center justify-center hidden px-6">
+        <div class="bg-[#1a0b3b] border-2 border-[#39ff14] rounded-[24px] shadow-[0_0_50px_rgba(57,255,20,0.4)] p-8 text-center max-w-xs w-full animate-in">
+            <div id="res-icon" class="mx-auto flex items-center justify-center h-24 w-24 rounded-full bg-[#39ff14] text-black mb-4 text-5xl shadow-[0_0_20px_#39ff14] animate-pop"></div>
+            <h3 class="text-3xl font-heading font-bold text-white mb-2 drop-shadow-[0_0_5px_#fff]" id="res-title">WINNER!</h3>
+            <p class="text-[#ffd700] mb-8 text-lg font-bold" id="res-msg">You won the game!</p>
+            <button onclick="backToLobby()" data-i18n="continue" class="btn-3d btn-gold w-full py-3 font-heading font-bold text-lg shadow-xl text-white">CONTINUE</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, addDoc, updateDoc, onSnapshot, collection, query, where, getDocs, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- I18N & LOCALIZATION ---
+        let LANG = localStorage.getItem('tc4_lang') || 'en';
+        const I18N = {
+            en: {
+                onlineStatus: "Online", appTitle: "TRIVIA<br>CONNECT", wins: "WINS", balance: "Balance",
+                playOnline: "PLAY ONLINE", practice: "🎯 PRACTICE", store: "🛒 SHOP",
+                chooseArena: "SELECT ARENA", entry: "ENTRY", roomCity: "NEON CITY", descCity: "Standard Rules",
+                roomNeon: "CYBER NIGHT", descNeon: "High Stakes", roomJungle: "RETRO RUINS", descJungle: "Pro Only",
+                select: "SELECT", storeTitle: "SHOP", tabCoins: "GEMS", tabDiscs: "SKINS", tabTables: "THEMES",
+                watchAd: "WATCH AD", getFree: "FREE GEMS", coinPacks: "GEM PACKS", unlockDesigns: "UNLOCK SKINS",
+                boardThemes: "BOARD THEMES", processing: "PROCESSING...", customize: "PROFILE", yourName: "NAME",
+                yourChar: "AVATAR", save: "SAVE CHANGES", edit: "EDIT", exit: "EXIT", pot: "POT", ready: "READY",
+                continue: "CONTINUE", you: "YOU", them: "THEM", yourTurn: "YOUR TURN", themTurn: "THEIR TURN", 
+                winner: "VICTORY!", defeat: "DEFEAT", winMsg: "Great job!", loseMsg: "Keep practicing!",
+                equipped: "EQUIPPED", buy: "BUY",
+                howToPlay: "HOW TO PLAY",
+                step1Title: "Select a Column", step1Desc: "Tap any column on the board to choose where you want to drop your disc.",
+                step2Title: "Answer Trivia", step2Desc: "Answer the question correctly to place your piece. If you miss it, you lose your turn!",
+                step3Title: "Connect 4", step3Desc: "Be the first to connect 4 of your discs horizontally, vertically, or diagonally!",
+                gotIt: "GOT IT"
+            },
+            ar: {
+                onlineStatus: "متصل", appTitle: "تحدي<br>الأسئلة", wins: "فوز", balance: "رصيد",
+                playOnline: "لعب أونلاين", practice: "🎯 تمرين", store: "🛒 المتجر",
+                chooseArena: "اختر الساحة", entry: "دخول", roomCity: "مدينة النيون", descCity: "قواعد قياسية",
+                roomNeon: "ليلة سايبر", descNeon: "رهان عالي", roomJungle: "أطلال ريترو", descJungle: "للمحترفين",
+                select: "اختر", storeTitle: "المتجر", tabCoins: "جواهر", tabDiscs: "أشكال", tabTables: "طاولات",
+                watchAd: "شاهد إعلان", getFree: "جواهر مجانية", coinPacks: "باقات الجواهر", unlockDesigns: "فتح تصاميم",
+                boardThemes: "ثيمات اللوحة", processing: "جاري المعالجة...", customize: "الملف الشخصي", yourName: "الاسم",
+                yourChar: "الصورة", save: "حفظ التغييرات", edit: "تعديل", exit: "خروج", pot: "الجائزة", ready: "جاهز",
+                continue: "تابع", you: "أنت", them: "هم", yourTurn: "دورك", themTurn: "دورهم",
+                winner: "انتصار!", defeat: "هزيمة", winMsg: "أحسنت!", loseMsg: "استمر في التدريب!",
+                equipped: "مستخدم", buy: "شراء",
+                howToPlay: "كيفية اللعب",
+                step1Title: "اختر عموداً", step1Desc: "اضغط على أي عمود في اللوحة لاختيار مكان إسقاط القرص.",
+                step2Title: "أجب على السؤال", step2Desc: "أجب بشكل صحيح لوضع القرص. إذا أخطأت، ستخسر دورك!",
+                step3Title: "وصل 4", step3Desc: "كن أول من يصل 4 أقراص أفقياً، عمودياً، أو قطرياً للفوز!",
+                gotIt: "فهمت"
+            }
+        };
+        
+        const CAT_NAMES = {
+            en: { ART: "ART", SCIENCE: "SCIENCE", SPORTS: "SPORTS", GEO: "GEO", HISTORY: "HISTORY", ENTERTAIN: "ENTERTAIN", WILD: "WILD" },
+            ar: { ART: "فنون", SCIENCE: "علوم", SPORTS: "رياضة", GEO: "جغرافيا", HISTORY: "تاريخ", ENTERTAIN: "ترفيه", WILD: "منوع" }
+        };
+
+        // C: Category Index -> 0:ART, 1:SCIENCE, 2:SPORTS, 3:GEO, 4:HISTORY, 5:ENTERTAIN, 6:WILD
+        const QUESTIONS_EN = [
+            // Art (0)
+            {q:"Painted the Mona Lisa?",a:"Da Vinci",o:["Picasso","Da Vinci","Van Gogh","Monet"],c:0},
+            {q:"Sculpted David?",a:"Michelangelo",o:["Donatello","Michelangelo","Raphael","Bernini"],c:0},
+            {q:"Painted Starry Night?",a:"Van Gogh",o:["Dali","Munch","Van Gogh","Rembrandt"],c:0},
+            {q:"Primary colors count?",a:"3",o:["2","3","4","5"],c:0},
+            {q:"Frida Kahlo's country?",a:"Mexico",o:["Spain","Mexico","Brazil","France"],c:0},
+            {q:"What is Origami?",a:"Paper Folding",o:["Painting","Pottery","Paper Folding","Drawing"],c:0},
+            // Science (1)
+            {q:"Chemical symbol for gold?",a:"Au",o:["Ag","Au","Fe","Go"],c:1},
+            {q:"Fastest land animal?",a:"Cheetah",o:["Lion","Horse","Cheetah","Leopard"],c:1},
+            {q:"Hardest natural substance?",a:"Diamond",o:["Gold","Iron","Diamond","Quartz"],c:1},
+            {q:"Planet closest to sun?",a:"Mercury",o:["Venus","Mars","Mercury","Earth"],c:1},
+            {q:"Boiling point of water?",a:"100°C",o:["90°C","100°C","110°C","50°C"],c:1},
+            {q:"Humans breathe in?",a:"Oxygen",o:["Nitrogen","Oxygen","Helium","CO2"],c:1},
+            {q:"Center of an atom?",a:"Nucleus",o:["Electron","Proton","Nucleus","Shell"],c:1},
+            // Sports (2)
+            {q:"Won 2022 World Cup?",a:"Argentina",o:["France","Brazil","Argentina","Germany"],c:2},
+            {q:"NBA sport?",a:"Basketball",o:["Football","Tennis","Basketball","Golf"],c:2},
+            {q:"Players in soccer team?",a:"11",o:["9","10","11","12"],c:2},
+            {q:"Grand Slam sport?",a:"Tennis",o:["Golf","Rugby","Tennis","Cricket"],c:2},
+            {q:"Usain Bolt's sport?",a:"Sprinting",o:["Swimming","Boxing","Sprinting","Cycling"],c:2},
+            {q:"Super Bowl sport?",a:"American Football",o:["Rugby","Soccer","American Football","Hockey"],c:2},
+            // Geography (3)
+            {q:"Capital of France?",a:"Paris",o:["Berlin","Rome","Paris","Madrid"],c:3},
+            {q:"Largest Ocean?",a:"Pacific",o:["Atlantic","Indian","Pacific","Arctic"],c:3},
+            {q:"River in Egypt?",a:"Nile",o:["Amazon","Nile","Yangtze","Danube"],c:3},
+            {q:"Capital of Japan?",a:"Tokyo",o:["Seoul","Beijing","Tokyo","Bangkok"],c:3},
+            {q:"Continent with Sahara?",a:"Africa",o:["Asia","Africa","America","Australia"],c:3},
+            {q:"Smallest country?",a:"Vatican",o:["Monaco","Vatican","Malta","Fiji"],c:3},
+            // History (4)
+            {q:"First US President?",a:"Washington",o:["Lincoln","Washington","Adams","Jefferson"],c:4},
+            {q:"Built the Pyramids?",a:"Egyptians",o:["Romans","Greeks","Egyptians","Mayans"],c:4},
+            {q:"Started WWII?",a:"1939",o:["1945","1914","1939","1941"],c:4},
+            {q:"Discovered America?",a:"Columbus",o:["Cook","Magellan","Columbus","Vespucci"],c:4},
+            {q:"First man on moon?",a:"Armstrong",o:["Aldrin","Gagarin","Armstrong","Glenn"],c:4},
+            {q:"Napoleon was?",a:"French",o:["German","Italian","French","Spanish"],c:4},
+            // Entertainment (5)
+            {q:"Played Iron Man?",a:"RDJ",o:["Chris Evans","RDJ","Tom Holland","Hemsworth"],c:5},
+            {q:"Simba's father?",a:"Mufasa",o:["Scar","Mufasa","Timon","Nala"],c:5},
+            {q:"Batman's city?",a:"Gotham",o:["Metropolis","Gotham","New York","Chicago"],c:5},
+            {q:"Wizard school?",a:"Hogwarts",o:["Narnia","Mordor","Hogwarts","Shire"],c:5},
+            {q:"Shrek is a?",a:"Ogre",o:["Goblin","Orc","Ogre","Giant"],c:5},
+            {q:"007's name?",a:"James Bond",o:["Tom Cruise","James Bond","John Wick","Bourne"],c:5},
+            // Wild (6)
+            {q:"Colors in rainbow?",a:"7",o:["5","6","7","8"],c:6},
+            {q:"SpongeBob lives in?",a:"Pineapple",o:["Rock","Bucket","Pineapple","Tree"],c:6},
+            {q:"Currency of UK?",a:"Pound",o:["Euro","Dollar","Pound","Yen"],c:6},
+            {q:"Opposite of Hot?",a:"Cold",o:["Warm","Cool","Cold","Ice"],c:6},
+            {q:"King of Jungle?",a:"Lion",o:["Tiger","Elephant","Lion","Bear"],c:6},
+            {q:"A decade is?",a:"10 Years",o:["5 Years","10 Years","20 Years","50 Years"],c:6},
+            {q:"'The Persistence of Memory' painter?",a:"Salvador Dalí",o:["Picasso","Monet","Salvador Dalí","Kahlo"],c:0},
+            {q:"What is H2O?",a:"Water",o:["Hydrogen","Oxygen","Water","Salt"],c:1},
+            {q:"How many rings on Olympic flag?",a:"5",o:["4","5","6","7"],c:2},
+            {q:"Longest river in the world?",a:"Amazon",o:["Nile","Amazon","Yangtze","Mississippi"],c:3},
+            {q:"Who wrote 'Romeo and Juliet'?",a:"Shakespeare",o:["Dickens","Twain","Shakespeare","Austen"],c:4},
+            {q:"Which art movement is characterized by 'frottage' and 'grattage'?", a:"Surrealism", o:["Cubism", "Dadaism", "Surrealism", "Impressionism"], c:0},
+            {q:"Who painted 'The Birth of Venus'?", a:"Botticelli", o:["Titian", "Botticelli", "Raphael", "Caravaggio"], c:0},
+            {q:"The 'Bauhaus' school of design was founded in which country?", a:"Germany", o:["France", "Austria", "Germany", "Switzerland"], c:0},
+            {q:"What is the Japanese art of repairing broken pottery with lacquer dusted or mixed with powdered gold?", a:"Kintsugi", o:["Ikebana", "Shodo", "Kintsugi", "Ukiyo-e"], c:0},
+            {q:"What is the name for the 'empty' space that makes up 99.9% of an atom?", a:"Electron Cloud", o:["Nucleus", "Proton Sea", "Electron Cloud", "Quark-Gluon Plasma"], c:1},
+            {q:"What is the Chandrasekhar limit?", a:"Max mass of a white dwarf", o:["Speed of light", "Max mass of a white dwarf", "Absolute zero", "Event horizon size"], c:1},
+            {q:"What is the most abundant protein in the human body?", a:"Collagen", o:["Keratin", "Elastin", "Collagen", "Hemoglobin"], c:1},
+            {q:"'CERN' is primarily known for operating what type of machine?", a:"Particle Collider", o:["Space Telescope", "Particle Collider", "Fusion Reactor", "Supercomputer"], c:1},
+            {q:"In which sport would you perform a 'corkscrew' or 'rodeo'?", a:"Snowboarding", o:["Fencing", "Archery", "Snowboarding", "Curling"], c:2},
+            {q:"How many dimples are on a standard golf ball?", a:"336", o:["252", "336", "414", "500"], c:2},
+            {q:"The 'Stanley Cup' is the championship trophy for which sport?", a:"Ice Hockey", o:["Lacrosse", "Ice Hockey", "Figure Skating", "Bandy"], c:2},
+            {q:"What is the world's largest non-polar desert?", a:"The Sahara", o:["Gobi", "Kalahari", "The Sahara", "Arabian"], c:3},
+            {q:"The ancient city of 'Timbuktu' is located in which modern-day country?", a:"Mali", o:["Egypt", "Mali", "Morocco", "Sudan"], c:3},
+            {q:"What is the name of the strait that separates Spain from Morocco?", a:"Strait of Gibraltar", o:["Strait of Hormuz", "Bosporus Strait", "Strait of Gibraltar", "Strait of Malacca"], c:3},
+            {q:"Which country has the most time zones (including overseas territories)?", a:"France", o:["Russia", "USA", "France", "China"], c:3},
+            {q:"The 'War of Jenkins' Ear was fought between Britain and which other country?", a:"Spain", o:["France", "Spain", "Portugal", "Netherlands"], c:4},
+            {q:"Who was the last pharaoh of Ptolemaic Egypt?", a:"Cleopatra VII", o:["Ramesses II", "Hatshepsut", "Cleopatra VII", "Tutankhamun"], c:4},
+            {q:"The 'Meiji Restoration' was a period of rapid modernization in which country?", a:"Japan", o:["China", "Korea", "Japan", "Vietnam"], c:4},
+            {q:"What was the 'Babylonian Captivity'?", a:"The exile of Jews", o:["The exile of Jews", "The building of a library", "A Roman holiday", "A Greek siege"], c:4},
+            {q:"Who directed the 1994 film 'Pulp Fiction'?", a:"Quentin Tarantino", o:["Martin Scorsese", "Quentin Tarantino", "Steven Spielberg", "Coen Brothers"], c:5},
+            {q:"In 'Game of Thrones', what is the name of Jon Snow's direwolf?", a:"Ghost", o:["Nymeria", "Summer", "Ghost", "Shaggydog"], c:5},
+            {q:"What is the highest-grossing R-rated film of all time?", a:"Joker", o:["Deadpool", "The Matrix", "Joker", "Logan"], c:5},
+            {q:"What does the 'M' stand for on M&M's candies?", a:"Mars & Murrie", o:["Melt & Mouth", "Mars & Murrie", "Mega & Mini", "Munchable & More"], c:6},
+            {q:"What is the fear of long words called?", a:"Hippopotomonstrosesquippedaliophobia", o:["Arachnophobia", "Agoraphobia", "Hippopotomonstrosesquippedaliophobia", "Acrophobia"], c:6},
+            {q:"In computing, what does 'GUI' stand for?", a:"Graphical User Interface", o:["Game User Interaction", "Global Utility Index", "Graphical User Interface", "General Unit Installer"], c:6}
+        ];
+
+        const QUESTIONS_AR = [
+            // Art (0)
+            {q:"من رسم الموناليزا؟",a:"دا فينشي",o:["بيكاسو","دا فينشي","فان جوخ","مونيه"],c:0},
+            {q:"عدد الألوان الأساسية؟",a:"3",o:["2","3","4","5"],c:0},
+            {q:"فن طي الورق؟",a:"اوريغامي",o:["خزف","رسم","اوريغامي","نحت"],c:0},
+            {q:"لون ينتج عن خلط الأحمر والأزرق؟",a:"بفسجي",o:["برتقالي","أخضر","بفسجي","بني"],c:0},
+            {q:"تمثال أبو الهول يوجد في؟",a:"مصر",o:["اليونان","إيطاليا","مصر","الصين"],c:0},
+            // Science (1)
+            {q:"ما هو الرمز الكيميائي للذهب؟",a:"Au",o:["Ag","Au","Fe","Go"],c:1},
+            {q:"أسرع حيوان بري؟",a:"الفهد",o:["الأسد","الحصان","الفهد","النمر"],c:1},
+            {q:"الكوكب الأحمر؟",a:"المريخ",o:["المشتري","زحل","المريخ","الأرض"],c:1},
+            {q:"درجة غليان الماء؟",a:"100",o:["90","100","80","120"],c:1},
+            {q:"غاز التنفس؟",a:"الأكسجين",o:["النيتروجين","الأكسجين","الهيليوم","الهيدروجين"],c:1},
+            {q:"أقرب نجم للأرض؟",a:"الشمس",o:["القمر","الشمس","سهيل","الشعري"],c:1},
+            // Sports (2)
+            {q:"الفائز بكأس العالم 2022؟",a:"الأرجنتين",o:["فرنسا","البرازيل","الأرجنتين","ألمانيا"],c:2},
+            {q:"عدد لاعبي فريق كرة القدم؟",a:"11",o:["10","11","12","9"],c:2},
+            {q:"رياضة مايكل جوردان؟",a:"كرة السلة",o:["تنس","كرة قدم","كرة السلة","جولف"],c:2},
+            {q:"لون بطاقة الطرد؟",a:"أحمر",o:["أصفر","أحمر","أسود","أزرق"],c:2},
+            {q:"تقام الأولمبياد كل؟",a:"4 سنوات",o:["سنتين","3 سنوات","4 سنوات","5 سنوات"],c:2},
+            // Geography (3)
+            {q:"عاصمة مصر؟",a:"القاهرة",o:["الإسكندرية","القاهرة","الجيزة","الأقصر"],c:3},
+            {q:"أطول نهر في العالم؟",a:"النيل",o:["الأمازون","النيل","الفرات","المسيسيبي"],c:3},
+            {q:"عاصمة السعودية؟",a:"الرياض",o:["جدة","الدمام","الرياض","مكة"],c:3},
+            {q:"أكبر قارة؟",a:"آسيا",o:["أفريقيا","أوروبا","آسيا","أستراليا"],c:3},
+            {q:"يوجد برج خليفة في؟",a:"دبي",o:["الرياض","الكويت","دبي","الدوحة"],c:3},
+            // History (4)
+            {q:"أول رئيس أمريكي؟",a:"واشنطن",o:["لينكون","واشنطن","آدمز","جيفرسون"],c:4},
+            {q:"بنى الأهرامات؟",a:"المصريون",o:["الرومان","الإغريق","المصريون","الفرس"],c:4},
+            {q:"سنة الهجرة النبوية؟",a:"622م",o:["610م","622م","632م","600م"],c:4},
+            {q:"فاتح القسطنطينية؟",a:"محمد الفاتح",o:["صلاح الدين","محمد الفاتح","سليمان","سليم"],c:4},
+            {q:"مكتشف أمريكا؟",a:"كولومبوس",o:["ماجلان","كولومبوس","فاسكو","كوك"],c:4},
+            // Entertainment (5)
+            {q:"والد سيمبا؟",a:"موفاسا",o:["سكار","تيمون","موفاسا","رفيقي"],c:5},
+            {q:"عدو باتمان اللدود؟",a:"الجوكر",o:["البطريق","الجوكر","بين","فزاعة"],c:5},
+            {q:"فيلم السفينة الغارقة؟",a:"تايتنك",o:["افاتار","تايتنك","انسبشن","ماتريكس"],c:5},
+            {q:"من هو العميل 007؟",a:"جيمس بوند",o:["توم كروز","جيمس بوند","إيثان هانت","جون ويك"],c:5},
+            {q:"لون السنافر؟",a:"أزرق",o:["أحمر","أزرق","أخضر","أصفر"],c:5},
+            // Wild (6)
+            {q:"عدد ألوان قوس قزح؟",a:"7",o:["5","6","7","8"],c:6},
+            {q:"ملك الغابة؟",a:"الأسد",o:["النمر","الفيل","الأسد","الذئب"],c:6},
+            {q:"عملة الاتحاد الأوروبي؟",a:"يورو",o:["دولار","يورو","باوند","ين"],c:6},
+            {q:"عكس نهار؟",a:"ليل",o:["مساء","صباح","ليل","ظلام"],c:6},
+            {q:"حيوان له خرطوم؟",a:"فيل",o:["زرافة","وحيد القرن","فيل","فرس النهر"],c:6},
+            {q:"من رسم 'استمرار الذاكرة'؟",a:"سلفادور دالي",o:["بيكاسو","مونيه","سلفادور دالي","كاهلو"],c:0},
+            {q:"ما هو H2O؟",a:"الماء",o:["هيدروجين","أكسجين","الماء","ملح"],c:1},
+            {q:"كم عدد حلقات العلم الأولمبي؟",a:"5",o:["4","5","6","7"],c:2},
+            {q:"أطول نهر في العالم؟",a:"الأمازون",o:["النيل","الأمازون","يانغتسي","المسيسيبي"],c:3},
+            {q:"من كتب 'روميو وجولييت'؟",a:"شكسبير",o:["ديكنز","توين","شكسبير","أوستن"],c:4},
+            {q:"أي حركة فنية تتميز بـ 'فرك' و 'كشط'؟", a:"السريالية", o:["التكعيبية", "الدادائية", "السريالية", "الانطباعية"], c:0},
+            {q:"من رسم 'ولادة فينوس'؟", a:"بوتيتشيلي", o:["تيتيان", "بوتيتشيلي", "رافائيل", "كارافاجيو"], c:0},
+            {q:"مدرسة 'باوهاوس' للتصميم تأسست في أي بلد؟", a:"ألمانيا", o:["فرنسا", "النمسا", "ألمانيا", "سويسرا"], c:0},
+            {q:"ما هو الفن الياباني لإصلاح الفخار المكسور بالورنيش والذهب؟", a:"كينتسوجي", o:["إيكيبانا", "شودو", "كينتسوجي", "أوكييو-إي"], c:0},
+            {q:"ما اسم الفراغ الذي يشكل 99.9% من الذرة؟", a:"سحابة إلكترونية", o:["نواة", "بحر بروتونات", "سحابة إلكترونية", "بلازما كوارك-غلوون"], c:1},
+            {q:"ما هو 'حد شاندراسيخار'؟", a:"الكتلة القصوى لقزم أبيض", o:["سرعة الضوء", "الكتلة القصوى لقزم أبيض", "الصفر المطلق", "حجم أفق الحدث"], c:1},
+            {q:"ما هو البروتين الأكثر وفرة في جسم الإنسان؟", a:"الكولاجين", o:["الكيراتين", "الإيلاستين", "الكولاجين", "الهيموغلوبين"], c:1},
+            {q:"'CERN' مشهورة بتشغيل أي نوع من الآلات؟", a:"مسرع جسيمات", o:["تلسكوب فضائي", "مسرع جسيمات", "مفاعل اندماجي", "كمبيوتر عملاق"], c:1},
+            {q:"في أي رياضة تؤدي حركة 'corkscrew' أو 'rodeo'؟", a:"التزلج على الجليد", o:["المبارزة", "الرماية", "التزلج على الجليد", "الكيرلنج"], c:2},
+            {q:"كم عدد النقرات على كرة الجولف القياسية؟", a:"336", o:["252", "336", "414", "500"], c:2},
+            {q:"'كأس ستانلي' هو كأس البطولة لأي رياضة؟", a:"هوكي الجليد", o:["لاكروس", "هوكي الجليد", "تزلج فني", "باندي"], c:2},
+            {q:"ما هي أكبر صحراء غير قطبية في العالم؟", a:"الصحراء الكبرى", o:["جوبي", "كالاهاري", "الصحراء الكبرى", "الصحراء العربية"], c:3},
+            {q:"مدينة 'تمبكتو' القديمة تقع في أي دولة حديثة؟", a:"مالي", o:["مصر", "مالي", "المغرب", "السودان"], c:3},
+            {q:"ما اسم المضيق الذي يفصل إسبانيا عن المغرب؟", a:"مضيق جبل طارق", o:["مضيق هرمز", "مضيق البوسفور", "مضيق جبل طارق", "مضيق ملقا"], c:3},
+            {q:"أي دولة لديها أكبر عدد من المناطق الزمنية (بما في ذلك أقاليم ما وراء البحار)؟", a:"فرنسا", o:["روسيا", "الولايات المتحدة", "فرنسا", "الصين"], c:3},
+            {q:"'حرب أذن جنكينز' دارت بين بريطانيا وأي دولة أخرى؟", a:"إسبانيا", o:["فرنسا", "إسبانيا", "البرتغال", "هولندا"], c:4},
+            {q:"من كانت آخر فرعون في مصر البطلمية؟", a:"كليوباترا السابعة", o:["رمسيس الثاني", "حتشبسوت", "كليوباترا السابعة", "توت عنخ آمون"], c:4},
+            {q:"'استعادة ميجي' كانت فترة تحديث سريع في أي بلد؟", a:"اليابان", o:["الصين", "كوريا", "اليابان", "فيتنام"], c:4},
+            {q:"ما هو 'الأسر البابلي'؟", a:"نفي اليهود", o:["نفي اليهود", "بناء مكتبة", "عيد روماني", "حصار يوناني"], c:4},
+            {q:"من أخرج فيلم 'Pulp Fiction' عام 1994؟", a:"كوينتين تارانتينو", o:["مارتن سكورسيزي", "كوينتين تارانتينو", "ستيفن سبيلبرغ", "الأخوين كوين"], c:5},
+            {q:"في 'صراع العروش'، ما اسم ذئب جون سنو؟", a:"غوست", o:["نيميريا", "سمر", "غوست", "شاغيدوغ"], c:5},
+            {q:"ما هو الفيلم الأعلى ربحًا (للكبار فقط) في كل العصور؟", a:"جوكر", o:["ديدبول", "ذا ماتريكس", "جوكر", "لوغان"], c:5},
+            {q:"إلى ماذا يرمز حرف 'M' في حلوى M&M's؟", a:"مارس وموري", o:["يذوب وفم", "مارس وموري", "ميجا وميني", "قابل للمضغ وأكثر"], c:6},
+            {q:"ما هو الخوف من الكلمات الطويلة؟", a:"هيبوبوتومونستروسيسكيبيداليوفوبيا", o:["رهاب العناكب", "رهاب الخلاء", "هيبوبوتومونستروسيسكيبيداليوفوبيا", "رهاب المرتفعات"], c:6},
+            {q:"في الحوسبة، ماذا تعني 'GUI'؟", a:"واجهة مستخدم رسومية", o:["تفاعل مستخدم اللعبة", "مؤشر المنفعة العالمي", "واجهة مستخدم رسومية", "مثبت وحدة عام"], c:6}
+        ];
+
+        window.toggleLanguage = () => {
+            play('click');
+            LANG = LANG === 'en' ? 'ar' : 'en';
+            localStorage.setItem('tc4_lang', LANG);
+            applyLanguage();
+        };
+
+        function applyLanguage() {
+            document.documentElement.lang = LANG;
+            document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if(I18N[LANG][key]) el.innerHTML = I18N[LANG][key];
+            });
+            updateLobbyUI(); // To refresh balance text direction etc
+        }
+        
+        // --- AUDIO SYSTEM ---
+        let isSoundOn = true;
+        const audio = { click: null, pop: null, drop: null, win: null, wrong: null, correct: null, kaching: null };
+        window.unlockAudio = async () => { await Tone.start(); document.getElementById('audio-unlock').style.display = 'none'; initSynths(); };
+        function initSynths() {
+            audio.click = new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 2, oscillator: { type: "sine" }, envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+            audio.drop = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 4, oscillator: { type: "triangle" }, envelope: { attack: 0.001, decay: 0.4, sustain: 0, release: 0.1 } }).toDestination();
+            audio.win = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "fatsawtooth" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 1 }, volume: -8 }).toDestination();
+            audio.wrong = new Tone.MonoSynth({ oscillator: { type: "sawtooth" }, envelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.5 }, filterEnvelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.5, baseFrequency: 100, octaves: 2 } }).toDestination();
+            audio.correct = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.5 }, volume: -6 }).toDestination();
+            audio.kaching = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "square" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }, volume: -5 }).toDestination();
+        }
+        window.play = (type) => { if(!isSoundOn || Tone.context.state !== 'running') return; try { const now = Tone.now(); switch(type) { case 'click': audio.click.triggerAttackRelease("C5", "32n"); break; case 'pop': audio.click.triggerAttackRelease("E5", "32n"); break; case 'drop': audio.drop.triggerAttackRelease("C2", "8n"); break; case 'correct': audio.correct.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now); audio.correct.triggerAttackRelease(["E5", "G5", "C6", "E6"], "16n", now + 0.1); break; case 'wrong': audio.wrong.triggerAttackRelease("G2", "4n", now); audio.wrong.triggerAttackRelease("F#2", "4n", now + 0.3); break; case 'win': audio.win.triggerAttackRelease("C4", "8n", now); audio.win.triggerAttackRelease("E4", "8n", now + 0.15); audio.win.triggerAttackRelease("G4", "8n", now + 0.3); audio.win.triggerAttackRelease(["C4","E4","G4","C5"], "2n", now + 0.45); break; case 'kaching': audio.kaching.triggerAttackRelease("B5", "16n", now); audio.kaching.triggerAttackRelease("E6", "8n", now + 0.1); break; } } catch(e) {} };
+        window.toggleSound = () => { isSoundOn = !isSoundOn; const icon = document.getElementById('sound-icon'); icon.textContent = isSoundOn ? '🔊' : '🔇'; icon.parentElement.classList.toggle('opacity-50'); if(isSoundOn) play('click'); };
+
+        // --- CONSTANTS & DATA ---
+        let DEFAULT_ROWS = 6, DEFAULT_COLS = 7;
+
+        // UPDATED NEON COLOR ROOMS
+        const ROOMS = {
+            city: { id: 'city', name: "Neon City", fee: 100, vars: { '--theme-bg-1': '#0f0524', '--theme-board': '#1a0b3b', '--theme-cell': '#0f0524', '--theme-text': '#ffffff', '--p1-color': '#39ff14', '--p2-color': '#ffd700' } }, // Player 2 is now Gold
+            neon: { id: 'neon', name: "Cyber Night", fee: 250, vars: { '--theme-bg-1': '#050014', '--theme-board': '#140024', '--theme-cell': '#050014', '--theme-text': '#ffffff', '--p1-color': '#bd00ff', '--p2-color': '#ff00ff' } },
+            jungle: { id: 'jungle', name: "Retro Ruins", fee: 500, vars: { '--theme-bg-1': '#1a0505', '--theme-board': '#3b0b0b', '--theme-cell': '#1a0505', '--theme-text': '#ffffff', '--p1-color': '#ff4500', '--p2-color': '#ffd700' } }
+        };
+
+        const DISC_SKINS = [
+            { id: 'default', name: 'Classic', price: 0, icon: '' },
+            { id: 'star', name: 'Star', price: 500, icon: '⭐' },
+            { id: 'heart', name: 'Love', price: 500, icon: '❤️' },
+            { id: 'fire', name: 'Hot', price: 1000, icon: '🔥' },
+            { id: 'skull', name: 'Danger', price: 1500, icon: '💀' },
+            { id: 'diamond', name: 'Rich', price: 2500, icon: '💎' },
+            { id: 'bomb', name: 'Boom', price: 2000, icon: '💣' },
+            { id: 'ghost', name: 'Spooky', price: 1200, icon: '👻' }
+        ];
+
+        const TABLE_THEMES = [
+            { id: 'default', name: 'Standard', price: 0, board: null, cell: null }, 
+            { id: 'wood', name: 'Wooden', price: 500, board: '#854d0e', cell: '#3f2c22' },
+            { id: 'midnight', name: 'Midnight', price: 800, board: '#0f172a', cell: '#020617' },
+            { id: 'ice', name: 'Ice', price: 1200, board: '#cffafe', cell: '#22d3ee' },
+            { id: 'gold', name: 'Gold', price: 2500, board: '#facc15', cell: '#854d0e' }
+        ];
+
+        // Updated category colors to match Neon Palette
+        const CATEGORIES = [ 
+            { n: 'ART', i: '🎨', color: 'bg-[#ff00ff]', border: 'border-[#bd00ff]' }, 
+            { n: 'SCIENCE', i: '🧪', color: 'bg-[#39ff14]', border: 'border-[#2db812]' }, 
+            { n: 'SPORTS', i: '⚽', color: 'bg-[#ffd700]', border: 'border-[#b8860b]' }, // Changed to Gold
+            { n: 'GEO', i: '🌍', color: 'bg-[#4169e1]', border: 'border-[#27408b]' }, 
+            { n: 'HISTORY', i: '⚔️', color: 'bg-[#bd00ff]', border: 'border-[#8b00bd]' }, 
+            { n: 'ENTERTAIN', i: '🍿', color: 'bg-[#ff1493]', border: 'border-[#c71585]' }, 
+            { n: 'WILD', i: '👑', color: 'bg-[#ffffff]', border: 'border-gray-400' } 
+        ];
+        
+        const AVATARS = ['🦉','🧪','🍿','⚔️','🎨','⚽','🌍','👑','👽','🦁','👻'];
+
+        let profile = { 
+            name: "Guest", avatar: "🦉", coins: 500, wins: 0, 
+            ownedSkins: ['default'], equippedSkin: 'default',
+            ownedThemes: ['default'], equippedTheme: 'default'
+        };
+        let gameState = { mode: 'offline', board: [], turn: 1, p1: {}, p2: {}, selectedRoom: 'city', pendingMode: null, rows: 6, cols: 7 };
+        let myUser = null; let tempAvatar = "🦉"; let timerInt = null; let pendingCol = -1;
+
+        // --- STATE & UI ---
+        function loadProfile() {
+            const saved = localStorage.getItem('tc4_crack_profile_v3'); 
+            if(saved) {
+                const p = JSON.parse(saved);
+                profile = { ...profile, ...p };
+            }
+            applyLanguage(); // Sets up text
+        }
+        function saveProfileLocal() { localStorage.setItem('tc4_crack_profile_v3', JSON.stringify(profile)); updateLobbyUI(); }
+        function updateLobbyUI() {
+            document.getElementById('lobby-name').textContent = profile.name; document.getElementById('lobby-avatar').textContent = profile.avatar; document.getElementById('lobby-coins').textContent = profile.coins; document.getElementById('lobby-wins').textContent = profile.wins;
+            document.getElementById('store-coins-display').textContent = profile.coins;
+        }
+
+        // Room Logic
+        window.openRoomSelector = (mode) => { play('pop'); gameState.pendingMode = mode; document.getElementById('room-modal').classList.remove('hidden'); };
+        window.closeRoomModal = () => { play('click'); document.getElementById('room-modal').classList.add('hidden'); };
+        
+        window.selectRoom = (roomId) => {
+            play('click');
+            const room = ROOMS[roomId];
+            if(profile.coins < room.fee) { 
+                console.error("Not enough gems!"); 
+                return; 
+            }
+            
+            const root = document.documentElement;
+            Object.entries(room.vars).forEach(([k,v]) => root.style.setProperty(k, v));
+            
+            gameState.selectedRoom = roomId;
+            document.getElementById('room-modal').classList.add('hidden');
+            if(gameState.pendingMode === 'online') startOnline(); else startOffline();
+        };
+
+        // --- GAME START LOGIC ---
+
+        window.startOffline = () => {
+            const fee = ROOMS[gameState.selectedRoom].fee;
+            gameState.mode = 'offline';
+            gameState.rows = 6;
+            gameState.cols = 7;
+            gameState.board = Array(gameState.rows * gameState.cols).fill(0); 
+            gameState.turn = 1;
+            gameState.p1 = { name: profile.name, avatar: profile.avatar, skin: profile.equippedSkin }; 
+            const skins = DISC_SKINS.map(s => s.id);
+            const rndSkin = skins[Math.floor(Math.random() * skins.length)];
+            gameState.p2 = { name: I18N[LANG].them, avatar: "🐻", skin: rndSkin }; 
+            
+            document.getElementById('pot-value').textContent = "Practice";
+            setupGameUI();
+        };
+        
+        window.startOnline = () => {
+            const fee = ROOMS[gameState.selectedRoom].fee;
+            profile.coins -= fee; saveProfileLocal();
+            document.getElementById('pot-value').textContent = fee * 2; 
+            startOffline(); 
+        };
+
+        function setupGameUI() {
+            document.getElementById('lobby-screen').classList.add('hidden'); document.getElementById('game-container').classList.remove('hidden');
+            const board = document.getElementById('game-board'); board.innerHTML = '';
+            
+            for(let r=0; r<gameState.rows; r++) {
+                const row = document.createElement('div'); row.className = 'flex justify-center';
+                for(let c=0; c<gameState.cols; c++) {
+                    const cell = document.createElement('div'); cell.className = 'cell';
+                    cell.onclick = () => handleInput(c); cell.dataset.r = r; cell.dataset.c = c;
+                    row.appendChild(cell);
+                }
+                board.appendChild(row);
+            }
+            
+            let catsHtml = '';
+            for(let i=0; i<gameState.cols; i++) {
+                const c = CATEGORIES[i % CATEGORIES.length];
+                catsHtml += `<div class="w-[12.5vw] max-w-[54px] h-[12.5vw] max-h-[54px] p-[3px] flex items-center justify-center"><div class="cat-bubble ${c.color} ${c.border} text-black text-xl">${c.i}</div></div>`;
+            }
+            document.getElementById('cat-headers').innerHTML = catsHtml;
+            
+            updatePlayerBadges(); updateTurnUI();
+        }
+
+        function updatePlayerBadges() {
+             document.getElementById('game-p1-name').textContent = I18N[LANG].you; document.getElementById('game-p1-avatar').textContent = gameState.p1.avatar;
+             document.getElementById('game-p2-name').textContent = gameState.p2.name; document.getElementById('game-p2-avatar').textContent = gameState.p2.avatar;
+        }
+        function updateTurnUI() {
+            const s = document.getElementById('game-status');
+            const p1b = document.getElementById('p1-badge'); const p2b = document.getElementById('p2-badge');
+            const isMyTurn = gameState.turn === 1;
+            s.textContent = isMyTurn ? I18N[LANG].yourTurn : I18N[LANG].themTurn;
+            
+            // Use Neon Green for Player 1 turn, Neon Gold for Player 2
+            if(isMyTurn) { 
+                s.className = "text-sm font-heading font-bold bg-[#39ff14] text-black px-6 py-2 rounded-xl shadow-[0_0_15px_#39ff14] border border-[#2db812] w-full text-center tracking-wide uppercase";
+                p1b.classList.add('scale-110','opacity-100'); p1b.classList.remove('opacity-70'); 
+                p2b.classList.remove('scale-110','opacity-100'); p2b.classList.add('opacity-70', 'scale-90'); 
+            } else { 
+                s.className = "text-sm font-heading font-bold bg-[#ffd700] text-black px-6 py-2 rounded-xl shadow-[0_0_15px_gold] w-full text-center tracking-wide uppercase";
+                p2b.classList.add('scale-110','opacity-100'); p2b.classList.remove('opacity-70', 'scale-90'); 
+                p1b.classList.remove('scale-110','opacity-100'); p1b.classList.add('opacity-70'); 
+            }
+        }
+
+        window.handleInput = async (c) => {
+            if(gameState.board[c] !== 0) return; // Check if top cell of column is full
+            play('pop'); pendingCol = c;
+            const cat = CATEGORIES[c % CATEGORIES.length];
+            
+            // Select question pool based on language
+            const pool = LANG === 'ar' ? QUESTIONS_AR : QUESTIONS_EN;
+            
+            // Filter by category
+            const catQuestions = pool.filter(q => q.c === (c % CATEGORIES.length));
+            const finalPool = catQuestions.length > 0 ? catQuestions : pool;
+
+            const q = finalPool[Math.floor(Math.random()*finalPool.length)];
+            
+            document.getElementById('modal-cat-name').textContent = CAT_NAMES[LANG][cat.n]; 
+            
+            document.getElementById('modal-q').textContent = q.q;
+            document.getElementById('modal-opts').innerHTML = q.o.map(o => `
+                <button onclick="submitAnswer('${o==q.a}')" class="w-full py-4 px-6 text-lg font-bold rounded-2xl border border-[#ffd700]/30 text-white hover:bg-[#ffd700]/20 hover:border-[#ffd700] active:scale-95 transition-all text-left">
+                    ${o}
+                </button>`).join('');
+            
+            document.getElementById('trivia-modal').classList.remove('hidden');
+            
+            let t = 15; document.getElementById('timer-bar').style.transform = "scaleX(1)";
+            clearInterval(timerInt); timerInt = setInterval(() => { t--; document.getElementById('timer-bar').style.transform = `scaleX(${t/15})`; if(t<=0) submitAnswer(false); }, 1000);
+        };
+
+        window.submitAnswer = (correct) => {
+            correct = (correct === 'true' || correct === true);
+            clearInterval(timerInt); 
+            
+            // Show feedback locally before closing
+            if(correct) {
+                 play('correct');
+                 const ind = document.getElementById('correct-indicator');
+                 ind.classList.remove('hidden');
+                 setTimeout(() => {
+                     ind.classList.add('hidden');
+                     document.getElementById('trivia-modal').classList.add('hidden');
+                     processMove(true);
+                 }, 800);
+            } else {
+                play('wrong');
+                document.getElementById('trivia-modal').classList.add('hidden');
+                gameState.turn = gameState.turn===1?2:1; updateTurnUI();
+            }
+        };
+
+        function processMove(success) {
+            let r = gameState.rows-1; while(r>=0 && gameState.board[r*gameState.cols+pendingCol] !== 0) r--;
+            if (r < 0) return; // Column is full
+            gameState.board[r*gameState.cols+pendingCol] = gameState.turn;
+            animateDrop(r, pendingCol, gameState.turn);
+            if(checkWin(gameState.board, gameState.turn)) showResult(gameState.turn===1? I18N[LANG].winner : I18N[LANG].defeat, gameState.turn===1);
+            else { gameState.turn = gameState.turn===1?2:1; updateTurnUI(); }
+        }
+
+        function animateDrop(r,c,p) { 
+            play('drop'); 
+            const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`); 
+            cell.innerHTML = ''; 
+            const d = document.createElement('div'); 
+            d.className = `piece dropping p${p}`; 
+            const skinId = (p === 1) ? gameState.p1.skin : gameState.p2.skin;
+            const skinObj = DISC_SKINS.find(s => s.id === skinId);
+            if(skinObj && skinObj.icon) d.textContent = skinObj.icon;
+            cell.appendChild(d); 
+        }
+        
+        function checkWin(b,p) { 
+            const R = gameState.rows;
+            const C = gameState.cols;
+            const get = (r,c) => (r>=0 && r<R && c>=0 && c<C) ? b[r*C+c] : 0;
+            const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+            for(let r=0;r<R;r++) for(let c=0;c<C;c++) { if(get(r,c)!==p) continue; for(let d of dirs) if(get(r+d[0],c+d[1])===p && get(r+d[0]*2,c+d[1]*2)===p && get(r+d[0]*3,c+d[1]*3)===p) return true; }
+            return false;
+        }
+        function showResult(msg, win) { 
+            setTimeout(() => { 
+                document.getElementById('result-modal').classList.remove('hidden'); 
+                document.getElementById('res-title').textContent = win ? I18N[LANG].winner : I18N[LANG].defeat; 
+                document.getElementById('res-msg').textContent = win ? I18N[LANG].winMsg : I18N[LANG].loseMsg; 
+                document.getElementById('res-icon').textContent = win?"🏆":"💀"; 
+                if(win) { 
+                    play('win'); confetti(); 
+                    if(gameState.mode !== 'offline' && gameState.pendingMode === 'online') { // Only add coins if it was an 'online' game
+                        profile.coins += ROOMS[gameState.selectedRoom].fee * 2;
+                        profile.wins += 1;
+                        saveProfileLocal();
+                    }
+                } else play('wrong'); 
+            }, 600); 
+        }
+        
+        // Store & Profile
+        window.openStoreModal = (tab = 'coins') => { 
+            play('pop'); 
+            switchStoreTab(tab);
+            document.getElementById('store-modal').classList.remove('hidden'); 
+        };
+        window.closeStoreModal = () => { play('click'); document.getElementById('store-modal').classList.add('hidden'); };
+        
+        window.switchStoreTab = (tab) => {
+            document.getElementById('tab-coins').classList.toggle('active', tab === 'coins');
+            document.getElementById('tab-discs').classList.toggle('active', tab === 'discs');
+            document.getElementById('tab-tables').classList.toggle('active', tab === 'tables');
+            
+            document.getElementById('store-section-coins').classList.toggle('hidden', tab !== 'coins');
+            document.getElementById('store-section-discs').classList.toggle('hidden', tab !== 'discs');
+            document.getElementById('store-section-tables').classList.toggle('hidden', tab !== 'tables');
+            
+            if(tab === 'discs') renderSkinGrid();
+            if(tab === 'tables') renderTableGrid();
+        };
+
+        // --- RENDER DISCS ---
+        function renderSkinGrid() {
+            const grid = document.getElementById('skin-grid');
+            grid.innerHTML = '';
+            DISC_SKINS.forEach(skin => {
+                const isOwned = profile.ownedSkins.includes(skin.id);
+                const isEquipped = profile.equippedSkin === skin.id;
+                const item = document.createElement('div');
+                item.className = `btn-3d bg-[#1a0b3b] border border-[#ffd700]/30 rounded-2xl p-3 flex flex-col items-center ${isEquipped ? 'border-[#39ff14] shadow-[0_0_10px_#39ff14]' : ''}`;
+                item.innerHTML = `<div class="w-12 h-12 rounded-full mb-2 flex items-center justify-center text-2xl shadow-sm border border-white/10 bg-black/30">${skin.icon || ''}</div><div class="font-bold text-white text-sm mb-1">${skin.name}</div>`;
+                
+                const btn = document.createElement('button');
+                btn.className = "w-full py-1.5 rounded-lg font-bold text-xs mt-auto transition-colors";
+                if (isEquipped) { 
+                    btn.className += " bg-[#39ff14] text-black cursor-default"; 
+                    btn.textContent = I18N[LANG].equipped; 
+                } else if (isOwned) {
+                    btn.className += " bg-[#ffd700] text-black hover:bg-[#e6c200]";
+                    btn.textContent = "EQUIP";
+                    btn.onclick = (e) => { e.stopPropagation(); equipItem('skin', skin.id); };
+                } else {
+                    btn.className += " bg-[#ff00ff] text-white hover:bg-[#c700c7]";
+                    btn.textContent = `${skin.price} 💎`;
+                    btn.onclick = (e) => { e.stopPropagation(); buyItem('skin', skin.id, skin.price); };
+                }
+                item.onclick = () => { if(isOwned && !isEquipped) equipItem('skin', skin.id); };
+                item.appendChild(btn);
+                grid.appendChild(item);
+            });
+        }
+
+        function renderTableGrid() {
+            const grid = document.getElementById('table-grid');
+            grid.innerHTML = '';
+            TABLE_THEMES.forEach(theme => {
+                const isOwned = profile.ownedThemes.includes(theme.id);
+                const isEquipped = profile.equippedTheme === theme.id;
+                
+                const item = document.createElement('div');
+                item.className = `btn-3d bg-[#1a0b3b] border border-[#ffd700]/30 rounded-2xl p-3 flex items-center justify-between ${isEquipped ? 'border-[#39ff14] shadow-[0_0_10px_#39ff14]' : ''}`;
+                
+                // Preview
+                const previewColor = theme.board || '#ffffff';
+                const previewCell = theme.cell || '#e5e5e5';
+                
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl shadow-inner border border-white/20 flex items-center justify-center" style="background-color: ${previewColor}">
+                            <div class="w-8 h-8 rounded-full shadow-inner" style="background-color: ${previewCell}"></div>
+                        </div>
+                        <div class="font-bold text-white text-sm">${theme.name}</div>
+                    </div>
+                `;
+                
+                const btn = document.createElement('button');
+                btn.className = "px-4 py-1.5 rounded-lg font-bold text-xs transition-colors shadow-sm";
+                if (isEquipped) { 
+                    btn.className += " bg-[#39ff14] text-black cursor-default"; 
+                    btn.textContent = I18N[LANG].equipped; 
+                } else if (isOwned) {
+                    btn.className += " bg-[#ffd700] text-black hover:bg-[#e6c200]";
+                    btn.textContent = "EQUIP";
+                    btn.onclick = (e) => { e.stopPropagation(); equipItem('theme', theme.id); };
+                } else {
+                    btn.className += " bg-[#ff00ff] text-white hover:bg-[#c700c7]";
+                    btn.textContent = `${theme.price} 💎`;
+                    btn.onclick = (e) => { e.stopPropagation(); buyItem('theme', theme.id, theme.price); };
+                }
+                
+                item.onclick = () => { if(isOwned && !isEquipped) equipItem('theme', theme.id); };
+                item.appendChild(btn);
+                grid.appendChild(item);
+            });
+        }
+
+        window.buyItem = (type, id, price) => {
+            if (profile.coins >= price) {
+                play('kaching');
+                profile.coins -= price;
+                if (type === 'skin') profile.ownedSkins.push(id);
+                if (type === 'theme') profile.ownedThemes.push(id);
+                saveProfileLocal();
+                if (type === 'skin') renderSkinGrid();
+                if (type === 'theme') renderTableGrid();
+            } else {
+                // Not enough coins feedback could go here
+                play('wrong');
+            }
+        };
+
+        window.equipItem = (type, id) => {
+            play('click');
+            if (type === 'skin') profile.equippedSkin = id;
+            if (type === 'theme') profile.equippedTheme = id;
+            saveProfileLocal();
+            if (type === 'skin') renderSkinGrid();
+            if (type === 'theme') renderTableGrid();
+        };
+
+        window.buyCoins = (amount, cost) => {
+            play('kaching');
+            const overlay = document.getElementById('store-overlay');
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                profile.coins += amount;
+                saveProfileLocal();
+                overlay.classList.add('hidden');
+                closeStoreModal();
+            }, 1500);
+        };
+
+        window.watchAd = () => {
+            play('click');
+            const overlay = document.getElementById('store-overlay');
+            overlay.querySelector('div:last-child').textContent = "WATCHING AD...";
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                play('kaching');
+                profile.coins += 50;
+                saveProfileLocal();
+                overlay.classList.add('hidden');
+            }, 3000);
+        };
+
+        // Profile Modal
+        window.openProfileModal = () => {
+            play('pop');
+            document.getElementById('profile-name-input').value = profile.name;
+            tempAvatar = profile.avatar;
+            const grid = document.getElementById('avatar-grid');
+            grid.innerHTML = AVATARS.map(a => `<div onclick="selectTempAvatar('${a}')" class="w-10 h-10 rounded-xl avatar-frame flex items-center justify-center text-2xl cursor-pointer hover:scale-105 transition-transform ${a === tempAvatar ? 'ring-4 ring-[#39ff14]' : ''}">${a}</div>`).join('');
+            document.getElementById('profile-modal').classList.remove('hidden');
+        };
+        
+        window.selectTempAvatar = (a) => { play('click'); tempAvatar = a; window.openProfileModal(); }; // Redraw to update selection
+        window.closeProfileModal = () => { play('click'); document.getElementById('profile-modal').classList.add('hidden'); };
+        
+        window.saveProfile = () => {
+            play('kaching');
+            const name = document.getElementById('profile-name-input').value.trim() || "Guest";
+            profile.name = name;
+            profile.avatar = tempAvatar;
+            saveProfileLocal();
+            closeProfileModal();
+        };
+
+        // Navigation
+        window.quitGame = () => {
+            play('click');
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+            updateLobbyUI();
+        };
+        
+        window.backToLobby = () => {
+            play('click');
+            document.getElementById('result-modal').classList.add('hidden');
+            quitGame();
+        };
+
+        // Help
+        window.openHelpModal = () => { play('pop'); document.getElementById('help-modal').classList.remove('hidden'); };
+        window.closeHelpModal = () => { play('click'); document.getElementById('help-modal').classList.add('hidden'); };
+
+        // Initialization
+        loadProfile();
+        
+        // Auth
+        signInAnonymously(auth).then(() => {
+            const status = document.getElementById('connection-status');
+            status.classList.remove('hidden');
+        }).catch((error) => {
+            console.error("Auth failed", error);
+        });
+
+    </script>
+</body>
+</html>
